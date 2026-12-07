@@ -27,3 +27,8 @@
     - enforce no AUth, per slot??
 - clipboard second argument like show 
 - fields command?
+
+# cmd/privage parse: move cli to option structs in parse instead of current
+
+- `cmd/privage/parse.go` — all `parse*Args` functions return bare values or tuples.
+- `cmd/privage/main.go` — `runCommand` passes those values as separate command parameters.

@@ -13,7 +13,7 @@ import (
 // listCommand list encripted files
 func listCommand(s *setup.Setup, filter string, ui UI) error {
 	headers := []*header.Header{}
-	failures := []*header.Header{}
+	errHeaders := []*header.Header{}
 
 	if s.Id.Id == nil {
 		return fmt.Errorf("%w: %v", ErrNoIdentity, s.Id.Err)
@@ -26,7 +26,7 @@ func listCommand(s *setup.Setup, filter string, ui UI) error {
 
 	for h := range ch {
 		if h.Err != nil {
-			failures = append(failures, h)
+			errHeaders = append(errHeaders, h)
 		} else {
 			headers = append(headers, h)
 		}
@@ -40,47 +40,55 @@ func listCommand(s *setup.Setup, filter string, ui UI) error {
 		for _, h := range sorted {
 			_, _ = fmt.Fprintf(ui.Out, "%8s%s\n", "", h)
 		}
-	} else {
 
-		toListForCat = headersForFilterCat(filter, headers)
-		toListForLabel = headersForFilterLabel(filter, headers)
-
-		if len(toListForCat) == 0 && len(toListForLabel) == 0 {
-			_, _ = fmt.Fprintf(ui.Out, "Found no encrypted tracked files matching '%s'\n", filter)
-		}
-
-		if len(toListForCat) > 0 {
-			_, _ = fmt.Fprintf(ui.Out, "Found %d files with category matching '%s':\n", len(toListForCat), filter)
-			_, _ = fmt.Fprintln(ui.Out)
-			sorted := sortList(toListForCat)
-			for _, h := range sorted {
-				_, _ = fmt.Fprintf(ui.Out, "%8s%s\n", "", h)
-			}
-
-			_, _ = fmt.Fprintln(ui.Out)
-		}
-
-		if len(toListForLabel) > 0 {
-			_, _ = fmt.Fprintf(ui.Out, "Found %d files with name matching '%s':\n", len(toListForLabel), filter)
-			_, _ = fmt.Fprintln(ui.Out)
-			sorted := sortList(toListForLabel)
-			for _, h := range sorted {
-				_, _ = fmt.Fprintf(ui.Out, "%8s%s\n", "", h)
-			}
-
-			_, _ = fmt.Fprintln(ui.Out)
-		}
+		printListErrors(errHeaders, ui)
+		return nil
 	}
 
-	if len(failures) > 0 {
-		_, _ = fmt.Fprintf(ui.Out, "\nFound %d files with errors:\n", len(failures))
-		for _, f := range failures {
-			name := filepath.Base(f.Path)
-			_, _ = fmt.Fprintf(ui.Out, "💥 %s Error: %v\n", name, f.Err)
-		}
+	toListForCat = headersForFilterCat(filter, headers)
+	toListForLabel = headersForFilterLabel(filter, headers)
+
+	if len(toListForCat) == 0 && len(toListForLabel) == 0 {
+		_, _ = fmt.Fprintf(ui.Err, "Found no encrypted tracked files matching '%s'\n", filter)
 	}
+
+	if len(toListForCat) > 0 {
+		_, _ = fmt.Fprintf(ui.Out, "Found %d files with category matching '%s':\n", len(toListForCat), filter)
+		_, _ = fmt.Fprintln(ui.Out)
+		sorted := sortList(toListForCat)
+		for _, h := range sorted {
+			_, _ = fmt.Fprintf(ui.Out, "%8s%s\n", "", h)
+		}
+
+		_, _ = fmt.Fprintln(ui.Out)
+	}
+
+	if len(toListForLabel) > 0 {
+		_, _ = fmt.Fprintf(ui.Out, "Found %d files with name matching '%s':\n", len(toListForLabel), filter)
+		_, _ = fmt.Fprintln(ui.Out)
+		sorted := sortList(toListForLabel)
+		for _, h := range sorted {
+			_, _ = fmt.Fprintf(ui.Out, "%8s%s\n", "", h)
+		}
+
+		_, _ = fmt.Fprintln(ui.Out)
+	}
+
+	printListErrors(errHeaders, ui)
 
 	return nil
+}
+
+func printListErrors(errHeaders []*header.Header, ui UI) {
+	if len(errHeaders) == 0 {
+		return
+	}
+
+	_, _ = fmt.Fprintf(ui.Err, "\nFound %d files with errors:\n", len(errHeaders))
+	for _, f := range errHeaders {
+		name := filepath.Base(f.Path)
+		_, _ = fmt.Fprintf(ui.Err, "💥 %s Error: %v\n", name, f.Err)
+	}
 }
 
 func sortList(s []*header.Header) []*header.Header {
