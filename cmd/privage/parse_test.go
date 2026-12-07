@@ -318,31 +318,82 @@ func TestParseListArgs(t *testing.T) {
 	t.Run("SuccessNoFilter", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		filter, err := parseListArgs([]string{}, ui)
+		filter, jsonOutput, err := parseListArgs([]string{}, ui)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if filter != "" {
 			t.Errorf("got filter %q, want empty", filter)
 		}
+		if jsonOutput {
+			t.Error("expected json flag to be false")
+		}
 	})
 
 	t.Run("SuccessFilter", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		filter, err := parseListArgs([]string{"myfilter"}, ui)
+		filter, jsonOutput, err := parseListArgs([]string{"myfilter"}, ui)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if filter != "myfilter" {
 			t.Errorf("got filter %q, want %q", filter, "myfilter")
 		}
+		if jsonOutput {
+			t.Error("expected json flag to be false")
+		}
+	})
+
+	t.Run("JSONLong", func(t *testing.T) {
+		var outBuf, errBuf bytes.Buffer
+		ui := UI{Out: &outBuf, Err: &errBuf}
+		filter, jsonOutput, err := parseListArgs([]string{"-json"}, ui)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if filter != "" {
+			t.Errorf("got filter %q, want empty", filter)
+		}
+		if !jsonOutput {
+			t.Error("expected json flag to be true")
+		}
+	})
+
+	t.Run("JSONShort", func(t *testing.T) {
+		var outBuf, errBuf bytes.Buffer
+		ui := UI{Out: &outBuf, Err: &errBuf}
+		filter, jsonOutput, err := parseListArgs([]string{"-j"}, ui)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if filter != "" {
+			t.Errorf("got filter %q, want empty", filter)
+		}
+		if !jsonOutput {
+			t.Error("expected json flag to be true")
+		}
+	})
+
+	t.Run("JSONWithFilter", func(t *testing.T) {
+		var outBuf, errBuf bytes.Buffer
+		ui := UI{Out: &outBuf, Err: &errBuf}
+		filter, jsonOutput, err := parseListArgs([]string{"-json", "myfilter"}, ui)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if filter != "myfilter" {
+			t.Errorf("got filter %q, want %q", filter, "myfilter")
+		}
+		if !jsonOutput {
+			t.Error("expected json flag to be true")
+		}
 	})
 
 	t.Run("Help", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		_, err := parseListArgs([]string{"--help"}, ui)
+		_, _, err := parseListArgs([]string{"--help"}, ui)
 		if !errors.Is(err, flag.ErrHelp) {
 			t.Fatalf("expected flag.ErrHelp, got %v", err)
 		}
@@ -354,7 +405,7 @@ func TestParseListArgs(t *testing.T) {
 	t.Run("UnknownFlag", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		_, err := parseListArgs([]string{"--foo"}, ui)
+		_, _, err := parseListArgs([]string{"--foo"}, ui)
 		if err == nil {
 			t.Fatal("expected error for unknown flag")
 		}

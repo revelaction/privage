@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func TestList_All(t *testing.T) {
 			var outBuf bytes.Buffer
 			ui := UI{Out: &outBuf, Err: &bytes.Buffer{}}
 
-			err := listCommand(th.Setup, "", ui)
+			err := listCommand(th.Setup, "", false, ui)
 
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -73,10 +74,11 @@ func TestList_Filter(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		filter   string
-		contains []string
-		excludes []string
+		name        string
+		filter      string
+		contains    []string
+		errContains []string
+		excludes    []string
 	}{
 		{
 			name:     "Match Category",
@@ -97,10 +99,10 @@ func TestList_Filter(t *testing.T) {
 			excludes: []string{"salary.xls", "todo.txt"},
 		},
 		{
-			name:     "No Match",
-			filter:   "missing",
-			contains: []string{"Found no encrypted tracked files matching 'missing'"},
-			excludes: []string{"invoice.pdf", "salary.xls", "todo.txt"},
+			name:        "No Match",
+			filter:      "missing",
+			errContains: []string{"Found no encrypted tracked files matching 'missing'"},
+			excludes:    []string{"invoice.pdf", "salary.xls", "todo.txt"},
 		},
 	}
 
@@ -109,10 +111,10 @@ func TestList_Filter(t *testing.T) {
 			th := NewTestHelper(t)
 			setupData(th)
 
-			var outBuf bytes.Buffer
-			ui := UI{Out: &outBuf, Err: &bytes.Buffer{}}
+			var outBuf, errBuf bytes.Buffer
+			ui := UI{Out: &outBuf, Err: &errBuf}
 
-			err := listCommand(th.Setup, tt.filter, ui)
+			err := listCommand(th.Setup, tt.filter, false, ui)
 
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -131,6 +133,12 @@ func TestList_Filter(t *testing.T) {
 					t.Errorf("expected output NOT to contain %q, got:\n%s", s, output)
 				}
 			}
+
+			for _, s := range tt.errContains {
+				if !strings.Contains(errBuf.String(), s) {
+					t.Errorf("expected error output to contain %q, got:\n%s", s, errBuf.String())
+				}
+			}
 		})
 	}
 }
@@ -143,7 +151,7 @@ func TestList_Error(t *testing.T) {
 
 	ui := UI{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}
 
-	err := listCommand(th.Setup, "", ui)
+	err := listCommand(th.Setup, "", false, ui)
 
 	if err == nil {
 		t.Fatal("expected error, got nil")
@@ -168,7 +176,7 @@ func TestList_Ordering(t *testing.T) {
 	var outBuf bytes.Buffer
 	ui := UI{Out: &outBuf, Err: &bytes.Buffer{}}
 
-	err := listCommand(th.Setup, "", ui)
+	err := listCommand(th.Setup, "", false, ui)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -205,5 +213,139 @@ func TestList_Ordering(t *testing.T) {
 		if resultLines[i] != exp {
 			t.Errorf("at index %d:\n  expected: %q\n  got:      %q", i, exp, resultLines[i])
 		}
+	}
+}
+
+func TestList_JSON(t *testing.T) {
+	th := NewTestHelper(t)
+	th.AddEncryptedFile("report.pdf", "work", "content")
+	th.AddEncryptedFile("photo.jpg", "personal", "content")
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := listCommand(th.Setup, "", true, ui)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var got []listEntry
+	unmarshalErr := json.Unmarshal(outBuf.Bytes(), &got)
+	if unmarshalErr != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", unmarshalErr, outBuf.String())
+	}
+
+	want := []listEntry{
+		{Label: "photo.jpg", Category: "personal"},
+		{Label: "report.pdf", Category: "work"},
+	}
+
+	if len(got) != len(want) {
+		t.Fatalf("got %d entries, want %d", len(got), len(want))
+	}
+
+	for i, entry := range want {
+		if got[i] != entry {
+			t.Errorf("at index %d: got %+v, want %+v", i, got[i], entry)
+		}
+	}
+}
+
+func TestList_JSONFilter(t *testing.T) {
+	th := NewTestHelper(t)
+	th.AddEncryptedFile("invoice.pdf", "finance", "content")
+	th.AddEncryptedFile("todo.txt", "personal", "content")
+
+	tests := []struct {
+		name   string
+		filter string
+		want   []listEntry
+	}{
+		{
+			name:   "Category",
+			filter: "finance",
+			want:   []listEntry{{Label: "invoice.pdf", Category: "finance"}},
+		},
+		{
+			name:   "Label",
+			filter: "todo",
+			want:   []listEntry{{Label: "todo.txt", Category: "personal"}},
+		},
+		{
+			name:   "LabelAndCategory",
+			filter: "in",
+			want:   []listEntry{{Label: "invoice.pdf", Category: "finance"}},
+		},
+		{
+			name:   "NoMatch",
+			filter: "missing",
+			want:   []listEntry{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var outBuf, errBuf bytes.Buffer
+			ui := UI{Out: &outBuf, Err: &errBuf}
+
+			err := listCommand(th.Setup, tt.filter, true, ui)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			// An empty result prints nothing on stdout.
+			if len(tt.want) == 0 {
+				if outBuf.Len() != 0 {
+					t.Errorf("expected no output on stdout, got %q", outBuf.String())
+				}
+				return
+			}
+
+			var got []listEntry
+			unmarshalErr := json.Unmarshal(outBuf.Bytes(), &got)
+			if unmarshalErr != nil {
+				t.Fatalf("output is not valid JSON: %v\n%s", unmarshalErr, outBuf.String())
+			}
+
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %d entries, want %d", len(got), len(tt.want))
+			}
+
+			for i, entry := range tt.want {
+				if got[i] != entry {
+					t.Errorf("at index %d: got %+v, want %+v", i, got[i], entry)
+				}
+			}
+		})
+	}
+}
+
+func TestList_JSONErrors(t *testing.T) {
+	th := NewTestHelper(t)
+	th.AddEncryptedFile("report.pdf", "work", "content")
+	th.AddFile(strings.Repeat("a", 64) + ".privage")
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := listCommand(th.Setup, "", true, ui)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var got []listEntry
+	unmarshalErr := json.Unmarshal(outBuf.Bytes(), &got)
+	if unmarshalErr != nil {
+		t.Fatalf("stdout is not valid JSON: %v\n%s", unmarshalErr, outBuf.String())
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d entries, want 1", len(got))
+	}
+
+	if !strings.Contains(errBuf.String(), "Found 1 files with errors") {
+		t.Errorf("expected failure report on stderr, got %q", errBuf.String())
+	}
+	if strings.Contains(outBuf.String(), "files with errors") {
+		t.Error("expected no failure report on stdout")
 	}
 }

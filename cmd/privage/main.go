@@ -221,7 +221,7 @@ func runCommand(cmd string, args []string, opts setup.Options, ui UI) error {
 		return statusCommand(s, repository, ui)
 
 	case "list":
-		filter, err := parseListArgs(args, ui)
+		filter, jsonOutput, err := parseListArgs(args, ui)
 		if err != nil {
 			if errors.Is(err, flag.ErrHelp) {
 				return nil
@@ -232,7 +232,7 @@ func runCommand(cmd string, args []string, opts setup.Options, ui UI) error {
 		if setupErr != nil {
 			return fmt.Errorf("unable to setup environment configuration: %w", setupErr)
 		}
-		return listCommand(s, filter, ui)
+		return listCommand(s, filter, jsonOutput, ui)
 
 	case "clipboard":
 		label, err := parseClipboardArgs(args, ui)

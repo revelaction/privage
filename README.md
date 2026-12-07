@@ -264,6 +264,14 @@ Found 1 files with name matching 'somew':
     📖 somewebsite.com@loginname  🔖credential
 ```
 
+The flag `-j` (`-json`) prints the list as a JSON array on stdout, so a script can read it directly:
+
+```console
+⤷ privage list -j
+```
+
+Files that cannot be read or decrypted are reported on stderr, so stdout stays a valid JSON document.
+
 
 ## Copy the password to the clipboard 
 

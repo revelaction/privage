@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -10,8 +12,14 @@ import (
 	"github.com/revelaction/privage/setup"
 )
 
+// listEntry is the JSON representation of an encrypted file in the list output.
+type listEntry struct {
+	Label    string `json:"label"`
+	Category string `json:"category"`
+}
+
 // listCommand list encripted files
-func listCommand(s *setup.Setup, filter string, ui UI) error {
+func listCommand(s *setup.Setup, filter string, jsonOutput bool, ui UI) error {
 	headers := []*header.Header{}
 	errHeaders := []*header.Header{}
 
@@ -34,6 +42,11 @@ func listCommand(s *setup.Setup, filter string, ui UI) error {
 
 	var toList, toListForCat, toListForLabel []*header.Header
 	if filter == "" {
+		if jsonOutput {
+			printListErrors(errHeaders, ui)
+			return printListJSON(sortList(headers), ui)
+		}
+
 		toList = headers
 		_, _ = fmt.Fprintf(ui.Out, "Found %d total encrypted tracked files.\n", len(toList))
 		sorted := sortList(toList)
@@ -50,6 +63,12 @@ func listCommand(s *setup.Setup, filter string, ui UI) error {
 
 	if len(toListForCat) == 0 && len(toListForLabel) == 0 {
 		_, _ = fmt.Fprintf(ui.Err, "Found no encrypted tracked files matching '%s'\n", filter)
+	}
+
+	if jsonOutput {
+		toList := mergeUniqueHeaders(toListForCat, toListForLabel)
+		printListErrors(errHeaders, ui)
+		return printListJSON(toList, ui)
 	}
 
 	if len(toListForCat) > 0 {
@@ -89,6 +108,34 @@ func printListErrors(errHeaders []*header.Header, ui UI) {
 		name := filepath.Base(f.Path)
 		_, _ = fmt.Fprintf(ui.Err, "💥 %s Error: %v\n", name, f.Err)
 	}
+}
+
+// mergeUniqueHeaders merges a and b, sorts them and removes duplicates.
+func mergeUniqueHeaders(a, b []*header.Header) []*header.Header {
+	merged := slices.Concat(a, b)
+	merged = sortList(merged)
+	return slices.Compact(merged)
+}
+
+// printListJSON prints the headers as a JSON array to ui.Out.
+func printListJSON(headers []*header.Header, ui UI) error {
+	// An empty list prints nothing.
+	if len(headers) == 0 {
+		return nil
+	}
+
+	entries := make([]listEntry, 0, len(headers))
+	for _, h := range headers {
+		entries = append(entries, listEntry{Label: h.Label, Category: h.Category})
+	}
+
+	enc := json.NewEncoder(ui.Out)
+	encodeErr := enc.Encode(entries)
+	if encodeErr != nil {
+		return fmt.Errorf("failed to encode list as JSON: %w", encodeErr)
+	}
+
+	return nil
 }
 
 func sortList(s []*header.Header) []*header.Header {

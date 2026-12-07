@@ -13,11 +13,12 @@ exec privage list
 stdout 'input.txt'
 
 # Verify the file with a valid hash name but corrupt content shows up in errors
-stdout 'Found 1 files with errors:'
-stdout '💥 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.privage'
+stderr 'Found 1 files with errors:'
+stderr '💥 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.privage'
 
 # Verify that 'ignored.privage' is completely ignored (not in list, not in errors)
 ! stdout 'ignored.privage'
+! stderr 'ignored.privage'
 
 -- input.txt --
 secret content

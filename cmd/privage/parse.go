@@ -307,27 +307,33 @@ func parseStatusArgs(args []string, ui UI) (bool, error) {
 	return repository, nil
 }
 
-func parseListArgs(args []string, ui UI) (string, error) {
+func parseListArgs(args []string, ui UI) (string, bool, error) {
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	var jsonOutput bool
+	fs.BoolVar(&jsonOutput, "json", false, "Print the list as a JSON array")
+	fs.BoolVar(&jsonOutput, "j", false, "alias for -json")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintf(fs.Output(), "Usage: %s list [filter]\n", os.Args[0])
+		_, _ = fmt.Fprintf(fs.Output(), "Usage: %s list [options] [filter]\n", os.Args[0])
 		_, _ = fmt.Fprintf(fs.Output(), "\nDescription:\n")
 		_, _ = fmt.Fprintf(fs.Output(), "  List metadata of all or some encrypted files.\n")
+		_, _ = fmt.Fprintf(fs.Output(), "\nOptions:\n")
+		_, _ = fmt.Fprintf(fs.Output(), "  -j, -json  Print the list as a JSON array\n")
 		_, _ = fmt.Fprintf(fs.Output(), "\nArguments:\n")
 		_, _ = fmt.Fprintf(fs.Output(), "  filter  Optional filter for category or label name\n")
 	}
 
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
+	parseErr := fs.Parse(args)
+	if parseErr != nil {
+		if errors.Is(parseErr, flag.ErrHelp) {
 			fs.SetOutput(ui.Out)
 			fs.Usage()
-			return "", err
+			return "", false, parseErr
 		}
 		fs.SetOutput(ui.Err)
-		FprintErr(ui.Err, err)
+		FprintErr(ui.Err, parseErr)
 		fs.Usage()
-		return "", err
+		return "", false, parseErr
 	}
 
 	listArgs := fs.Args()
@@ -335,7 +341,7 @@ func parseListArgs(args []string, ui UI) (string, error) {
 	if len(listArgs) > 0 {
 		filter = listArgs[0]
 	}
-	return filter, nil
+	return filter, jsonOutput, nil
 }
 
 func parseClipboardArgs(args []string, ui UI) (string, error) {

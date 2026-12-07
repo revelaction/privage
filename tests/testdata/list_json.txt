@@ -1,0 +1,29 @@
+# Test list -json
+
+# Setup
+exec privage init
+stderr 'Generated age key file'
+
+# Add a custom file
+exec privage add custom secret.txt
+stderr 'Added file'
+
+# The short alias prints a single JSON array on stdout
+exec privage list -j
+stdout '(?m)^\[\{"label":"secret\.txt","category":"custom"\}\]$'
+! stdout 'Found'
+
+# The long flag prints the same array
+exec privage list -json
+stdout '(?m)^\[\{"label":"secret\.txt","category":"custom"\}\]$'
+
+# The filter applies to the JSON output
+exec privage list -json secret
+stdout '(?m)^\[\{"label":"secret\.txt","category":"custom"\}\]$'
+
+# No match prints nothing on stdout
+exec privage list -json xyz
+! stdout '.'
+
+-- secret.txt --
+secret content
