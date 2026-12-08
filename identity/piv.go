@@ -24,7 +24,7 @@ type Device interface {
 // GeneratePiv generates a new age identity, encrypts it using the PIV device
 // at the specified slot, and writes the ascii85-encoded result to w.
 func GeneratePiv(w io.Writer, device Device, slot uint32) (err error) {
-	k, err := age.GenerateX25519Identity()
+	k, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return fmt.Errorf("could not generate age identity: %w", err)
 	}
@@ -52,7 +52,7 @@ func LoadPiv(r io.Reader, path string, device Device, slot uint32) Identity {
 		return Identity{Err: err}
 	}
 
-	identity, err := age.ParseX25519Identity(string(raw))
+	identity, err := age.ParseHybridIdentity(string(raw))
 	if err != nil {
 		return Identity{Err: fmt.Errorf("could not parse identity as age key: %w", err)}
 	}

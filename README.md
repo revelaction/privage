@@ -460,7 +460,7 @@ The content of a `privage` encrypted file is the byte concatenation of two
 `age` encrypted payloads:
 
 The first encrypted payload (the header) contains the file name and a category
-(plus a version of the header). This encrypted payload is padded to 512 bytes.
+(plus a version of the header). This encrypted payload is padded to 2048 bytes.
 
 
 The second encrypted payload contains the file contents.

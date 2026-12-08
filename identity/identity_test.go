@@ -13,7 +13,7 @@ import (
 // TestLoadAge_ValidIdentity tests that LoadAge correctly parses a valid age identity
 func TestLoadAge_ValidIdentity(t *testing.T) {
 	// Generate a real age identity
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("Failed to generate test identity: %v", err)
 	}
@@ -91,12 +91,12 @@ func TestGenerateAge_Success(t *testing.T) {
 	}
 
 	// Check second line has public key
-	if !strings.HasPrefix(lines[1], "# public key: age") {
+	if !strings.HasPrefix(lines[1], "# public key: age1pq") {
 		t.Errorf("Second line missing public key prefix: %q", lines[1])
 	}
 
-	// Check third line is the private key (starts with AGE-SECRET-KEY-)
-	if !strings.HasPrefix(lines[2], "AGE-SECRET-KEY-") {
+	// Check third line is the private key (starts with AGE-SECRET-KEY-PQ-)
+	if !strings.HasPrefix(lines[2], "AGE-SECRET-KEY-PQ-") {
 		t.Errorf("Third line missing age secret key prefix: %q", lines[2])
 	}
 

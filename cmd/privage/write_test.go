@@ -70,7 +70,7 @@ func TestEncryptSave_HappyPath(t *testing.T) {
 	tempDir := t.TempDir()
 
 	// Create a test identity (age key pair)
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestEncryptSave_HappyPath(t *testing.T) {
 func TestEncryptSave_EmptyContent(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestEncryptSave_EmptyContent(t *testing.T) {
 func TestEncryptSave_LargeContent(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestEncryptSave_LargeContent(t *testing.T) {
 
 // TestEncryptSave_InvalidRepository tests behavior when repository path is invalid.
 func TestEncryptSave_InvalidRepository(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestEncryptSave_ReadOnlyRepository(t *testing.T) {
 		}
 	}() // Restore permissions for cleanup
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -341,7 +341,7 @@ func (fr *failingReader) Read(p []byte) (n int, err error) {
 func TestEncryptSave_ContentReadFailure(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -392,7 +392,7 @@ func TestEncryptSave_ContentReadFailure(t *testing.T) {
 func TestEncryptSave_FileOverwrite(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -449,7 +449,7 @@ func TestEncryptSave_FileOverwrite(t *testing.T) {
 
 // TestFileName verifies the filename generation logic.
 func TestFileName(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -521,7 +521,7 @@ func TestFileName(t *testing.T) {
 
 // TestFileName_Uniqueness verifies that different headers produce different filenames.
 func TestFileName_Uniqueness(t *testing.T) {
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -559,12 +559,12 @@ func TestFileName_Uniqueness(t *testing.T) {
 
 // TestFileName_IncludesIdentity verifies that different identities produce different filenames.
 func TestFileName_IncludesIdentity(t *testing.T) {
-	identity1, err := age.GenerateX25519Identity()
+	identity1, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity 1: %v", err)
 	}
 
-	identity2, err := age.GenerateX25519Identity()
+	identity2, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity 2: %v", err)
 	}
@@ -589,7 +589,7 @@ func TestFileName_IncludesIdentity(t *testing.T) {
 func TestEncryptSave_DifferentHeaders(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -737,7 +737,7 @@ func TestEncryptSave_NilIdentity(t *testing.T) {
 func TestEncryptSave_NilHeader(t *testing.T) {
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}
@@ -787,7 +787,7 @@ func TestEncryptSave_HeaderFileWriteError(t *testing.T) {
 
 	tempDir := t.TempDir()
 
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate test identity: %v", err)
 	}

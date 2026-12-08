@@ -21,7 +21,7 @@ const (
 type Identity struct {
 
 	// The age identity
-	Id *age.X25519Identity
+	Id *age.HybridIdentity
 
 	// Path of the found key.
 	// Path can contain a normal age key or a PIV encrypted one.
@@ -50,10 +50,10 @@ func parseIdentity(f io.Reader, path string) Identity {
 	identities, err := age.ParseIdentities(f)
 	if err != nil {
 		identity.Err = err
-	} else if id, ok := identities[0].(*age.X25519Identity); ok {
+	} else if id, ok := identities[0].(*age.HybridIdentity); ok {
 		identity.Id = id
 	} else {
-		identity.Err = fmt.Errorf("expected X25519Identity, got %T", identities[0])
+		identity.Err = fmt.Errorf("expected HybridIdentity, got %T", identities[0])
 	}
 
 	return identity
@@ -70,7 +70,7 @@ func FmtType(slot string) string {
 
 // GenerateAge generates an age Identity and writes it to the writer.
 func GenerateAge(w io.Writer) error {
-	k, err := age.GenerateX25519Identity()
+	k, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return err
 	}

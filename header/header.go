@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	BlockSize          = 512 // bytes
+	BlockSize          = 2048 // bytes
 	MaxLenghtCategory  = 40
 	MaxLenghtLabel     = 200
 	CategoryCredential = "credential"

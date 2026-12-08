@@ -19,7 +19,7 @@ func validHexName(seed string) string {
 }
 
 // createTestAgeFile creates an encrypted age file for testing.
-func createTestAgeFile(t *testing.T, dir, filename string, h *header.Header, identity *age.X25519Identity) string {
+func createTestAgeFile(t *testing.T, dir, filename string, h *header.Header, identity *age.HybridIdentity) string {
 	t.Helper()
 
 	// 1. Serialize and Encrypt Header
@@ -96,7 +96,7 @@ func TestIsPrivageFile(t *testing.T) {
 
 func TestHeaderGenerator(t *testing.T) {
 	// Create test identity
-	identity, err := age.GenerateX25519Identity()
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatalf("failed to generate identity: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestHeaderGenerator(t *testing.T) {
 
 		// 3. Wrong identity file
 		wrongKeyName := validHexName("wrong_key")
-		otherIdentity, _ := age.GenerateX25519Identity()
+		otherIdentity, _ := age.GenerateHybridIdentity()
 		createTestAgeFile(t, tmpDir, wrongKeyName, &header.Header{Label: "wrong"}, otherIdentity)
 
 		gen, err := headerGenerator(tmpDir, privageId)
@@ -295,7 +295,7 @@ func TestHeaderGenerator(t *testing.T) {
 			_ = f.Close()
 			t.Fatalf("failed to create age writer: %v", err)
 		}
-		// Write > 512 bytes
+		// Write enough data to make the age file larger than the header block.
 		largeData := bytes.Repeat([]byte("A"), 1024)
 		if _, err := aw.Write(largeData); err != nil {
 			t.Errorf("failed to write content: %v", err)

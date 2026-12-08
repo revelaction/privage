@@ -85,7 +85,7 @@ func TestGeneratePiv_Success(t *testing.T) {
 	}
 	keyStr := string(decrypted)
 
-	if !strings.HasPrefix(keyStr, "AGE-SECRET-KEY-") {
+	if !strings.HasPrefix(keyStr, "AGE-SECRET-KEY-PQ-") {
 		t.Errorf("Decrypted content does not look like an age key: %s", keyStr)
 	}
 }
@@ -170,7 +170,7 @@ func TestDecryptPiv_InvalidAscii85(t *testing.T) {
 func TestLoadPiv_Success(t *testing.T) {
 	// 1. Create a real identity string
 	// We can't easily create a valid full identity string manually without crypto,
-	// but LoadPiv expects the decrypted bytes to be parsable by age.ParseX25519Identity.
+	// but LoadPiv expects the decrypted bytes to be parsable by age.ParseHybridIdentity.
 	// So we need to feed it a valid age identity string.
 
 	// (This is a dummy key format, but let's use a generated one to be safe)
@@ -178,9 +178,9 @@ func TestLoadPiv_Success(t *testing.T) {
 	if err := GenerateAge(&buf); err != nil {
 		t.Fatalf("GenerateAge failed: %v", err)
 	}
-	// LoadPiv calls age.ParseX25519Identity(string(raw)).
-	// age.ParseX25519Identity expects just the "AGE-SECRET-KEY-..." string.
-	// GenerateAge writes headers which might fail ParseX25519Identity if passed directly.
+	// LoadPiv calls age.ParseHybridIdentity(string(raw)).
+	// age.ParseHybridIdentity expects just the "AGE-SECRET-KEY-PQ-..." string.
+	// GenerateAge writes headers which might fail ParseHybridIdentity if passed directly.
 	// Let's verify what GeneratePiv writes.
 	// GeneratePiv writes `k.String()` which is just the secret key line.
 	// Correct.
@@ -200,7 +200,7 @@ func TestLoadPiv_Success(t *testing.T) {
 	lines := strings.Split(tmpBuf.String(), "\n")
 	var realKey string
 	for _, l := range lines {
-		if strings.HasPrefix(l, "AGE-SECRET-KEY-") {
+		if strings.HasPrefix(l, "AGE-SECRET-KEY-PQ-") {
 			realKey = l
 			break
 		}
