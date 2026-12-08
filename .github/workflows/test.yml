@@ -30,7 +30,7 @@ jobs:
         env:
           CGO_ENABLED: 1
         # go test ./... automatically excludes files with build tags (like our integration tests)
-        run: go test -v -cover ./... -coverprofile=coverage.out -coverpkg=./...
+        run: go test -v -count=1 -cover ./... -coverprofile=coverage.out -coverpkg=./...
 
       - name: Show coverage by package
         env:
