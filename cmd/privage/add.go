@@ -4,19 +4,30 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/revelaction/privage/credential"
+	"github.com/revelaction/privage/fs"
 	"github.com/revelaction/privage/header"
 	id "github.com/revelaction/privage/identity"
 	"github.com/revelaction/privage/setup"
 )
 
 // addCommand is a pure logic worker for adding encrypted files.
-// It assumes that category and label have been validated by the driver in main.go.
-func addCommand(s *setup.Setup, cat string, label string, ui UI) error {
+// It assumes that category and labelOrPath have been validated by the driver in main.go.
+// labelOrPath is a label when no file exists at it, or the path of the file to encrypt when one does.
+func addCommand(s *setup.Setup, cat string, labelOrPath string, ui UI) error {
+	isFile, err := fs.FileExists(labelOrPath)
+	if err != nil {
+		return fmt.Errorf("error checking file %q: %w", labelOrPath, err)
+	}
 
-	// Check label exists
-	exists, err := labelExists(label, s.Id)
+	label := labelOrPath
+	if isFile {
+		label = filepath.Base(labelOrPath)
+	}
+
+	exists, err := labelExists(s.Repository, label, s.Id)
 	if err != nil {
 		return fmt.Errorf("failed to check if label exists: %w", err)
 	}
@@ -24,22 +35,20 @@ func addCommand(s *setup.Setup, cat string, label string, ui UI) error {
 		return fmt.Errorf("second argument (label) %q already exist", label)
 	}
 
-	h := &header.Header{Label: label}
+	h := &header.Header{Label: label, Category: cat}
 
-	switch cat {
-	case header.CategoryCredential:
-		h.Category = header.CategoryCredential
-		if err := addCredential(h, s, ui); err != nil {
-			return err
+	if cat == header.CategoryCredential {
+		if !isFile {
+			return addCredential(h, s, ui)
 		}
-	default:
-		h.Category = cat
-		if err := addCustomCategory(h, s, ui); err != nil {
-			return err
+
+		validateErr := credential.ValidateFile(labelOrPath)
+		if validateErr != nil {
+			return fmt.Errorf("could not validate credential %q: %w", label, validateErr)
 		}
 	}
 
-	return nil
+	return addFile(h, labelOrPath, s, ui)
 }
 
 // addCredential creates a encrypted credential file in the repository directory.
@@ -76,11 +85,10 @@ func addCredential(h *header.Header, s *setup.Setup, ui UI) error {
 	return nil
 }
 
-// addCustomCategory creates an encrypted file of the contents of a file
-// present in the repository directory
-func addCustomCategory(h *header.Header, s *setup.Setup, ui UI) (err error) {
+// addFile creates an encrypted file of the contents of the file at path
+func addFile(h *header.Header, path string, s *setup.Setup, ui UI) (err error) {
 
-	content, err := os.Open(h.Label)
+	content, err := os.Open(path)
 	if err != nil {
 		return err
 	}
@@ -100,10 +108,10 @@ func addCustomCategory(h *header.Header, s *setup.Setup, ui UI) (err error) {
 	return nil
 }
 
-func labelExists(label string, identity id.Identity) (bool, error) {
+func labelExists(repoPath string, label string, identity id.Identity) (bool, error) {
 	labels := map[string]struct{}{}
 
-	ch, err := headerGenerator(".", identity)
+	ch, err := headerGenerator(repoPath, identity)
 	if err != nil {
 		return false, err
 	}

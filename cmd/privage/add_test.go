@@ -3,13 +3,14 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/revelaction/privage/config"
 )
 
-func setupAddTest(t *testing.T) (*TestHelper, func()) {
+func setupAddTest(t *testing.T) *TestHelper {
 	t.Helper()
 	th := NewTestHelper(t)
 
@@ -18,25 +19,11 @@ func setupAddTest(t *testing.T) (*TestHelper, func()) {
 	// in credential.New while avoiding redundant path definitions.
 	th.C = &config.Config{}
 
-	oldWd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.Chdir(th.Repository); err != nil {
-		t.Fatal(err)
-	}
-
-	return th, func() {
-		if err := os.Chdir(oldWd); err != nil {
-			t.Logf("failed to restore working directory: %v", err)
-		}
-	}
+	return th
 }
 
 func TestAddCommand_CredentialSuccess(t *testing.T) {
-	th, cleanup := setupAddTest(t)
-	defer cleanup()
+	th := setupAddTest(t)
 
 	var outBuf, errBuf bytes.Buffer
 	ui := UI{Out: &outBuf, Err: &errBuf}
@@ -47,7 +34,7 @@ func TestAddCommand_CredentialSuccess(t *testing.T) {
 	}
 
 	// Verify it was created
-	exists, err := labelExists("my-cred", th.Id)
+	exists, err := labelExists(th.Repository, "my-cred", th.Id)
 	if err != nil {
 		t.Fatalf("labelExists failed: %v", err)
 	}
@@ -62,8 +49,7 @@ func TestAddCommand_CredentialSuccess(t *testing.T) {
 }
 
 func TestAddCommand_InstructionOutput(t *testing.T) {
-	th, cleanup := setupAddTest(t)
-	defer cleanup()
+	th := setupAddTest(t)
 
 	var outBuf, errBuf bytes.Buffer
 	ui := UI{Out: &outBuf, Err: &errBuf}
@@ -89,26 +75,27 @@ func TestAddCommand_InstructionOutput(t *testing.T) {
 }
 
 func TestAddCommand_CustomCategorySuccess(t *testing.T) {
-	th, cleanup := setupAddTest(t)
-	defer cleanup()
+	th := setupAddTest(t)
 
 	// Create a file to add
 	fileName := "my-file.txt"
 	content := "secret content"
-	if err := os.WriteFile(fileName, []byte(content), 0644); err != nil {
-		t.Fatal(err)
+	filePath := filepath.Join(th.Repository, fileName)
+	writeErr := os.WriteFile(filePath, []byte(content), 0644)
+	if writeErr != nil {
+		t.Fatal(writeErr)
 	}
 
 	var outBuf, errBuf bytes.Buffer
 	ui := UI{Out: &outBuf, Err: &errBuf}
 
-	err := addCommand(th.Setup, "my-cat", fileName, ui)
+	err := addCommand(th.Setup, "my-cat", filePath, ui)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	// Verify it was created
-	exists, err := labelExists(fileName, th.Id)
+	exists, err := labelExists(th.Repository, fileName, th.Id)
 	if err != nil {
 		t.Fatalf("labelExists failed: %v", err)
 	}
@@ -122,8 +109,7 @@ func TestAddCommand_CustomCategorySuccess(t *testing.T) {
 }
 
 func TestAddCommand_LabelAlreadyExists(t *testing.T) {
-	th, cleanup := setupAddTest(t)
-	defer cleanup()
+	th := setupAddTest(t)
 
 	th.AddEncryptedFile("existing", "credential", "content")
 
@@ -141,8 +127,7 @@ func TestAddCommand_LabelAlreadyExists(t *testing.T) {
 }
 
 func TestAddCommand_CustomCategoryFileNotFound(t *testing.T) {
-	th, cleanup := setupAddTest(t)
-	defer cleanup()
+	th := setupAddTest(t)
 
 	var outBuf, errBuf bytes.Buffer
 	ui := UI{Out: &outBuf, Err: &errBuf}
@@ -154,5 +139,165 @@ func TestAddCommand_CustomCategoryFileNotFound(t *testing.T) {
 
 	if !os.IsNotExist(err) {
 		t.Errorf("expected not exist error, got: %v", err)
+	}
+}
+
+func TestAddCommand_CredentialFileValid(t *testing.T) {
+	th := setupAddTest(t)
+
+	label := "my-cred"
+	content := "login = \"user\"\npassword = \"secret\"\n"
+	filePath := filepath.Join(th.Repository, label)
+	writeErr := os.WriteFile(filePath, []byte(content), 0644)
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "credential", filePath, ui)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	exists, err := labelExists(th.Repository, label, th.Id)
+	if err != nil {
+		t.Fatalf("labelExists failed: %v", err)
+	}
+	if !exists {
+		t.Error("expected label 'my-cred' to exist")
+	}
+
+	if !strings.Contains(errBuf.String(), "Added file 'my-cred' to category 'credential'") {
+		t.Errorf("expected added file message, got: %s", errBuf.String())
+	}
+}
+
+func TestAddCommand_CredentialFileInvalid(t *testing.T) {
+	th := setupAddTest(t)
+
+	label := "my-cred"
+	content := "invalid toml\n"
+	filePath := filepath.Join(th.Repository, label)
+	writeErr := os.WriteFile(filePath, []byte(content), 0644)
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "credential", filePath, ui)
+	if err == nil {
+		t.Fatal("expected error for invalid credential file")
+	}
+	if !strings.Contains(err.Error(), "could not validate credential") {
+		t.Errorf("expected validate error, got: %v", err)
+	}
+
+	exists, err := labelExists(th.Repository, label, th.Id)
+	if err != nil {
+		t.Fatalf("labelExists failed: %v", err)
+	}
+	if exists {
+		t.Error("expected label 'my-cred' to not exist")
+	}
+}
+
+func TestAddCommand_PathUsesBaseLabel(t *testing.T) {
+	th := setupAddTest(t)
+
+	fileName := "my-file.txt"
+	filePath := filepath.Join(th.Repository, "sub", fileName)
+	mkdirErr := os.MkdirAll(filepath.Dir(filePath), 0755)
+	if mkdirErr != nil {
+		t.Fatal(mkdirErr)
+	}
+	writeErr := os.WriteFile(filePath, []byte("secret content"), 0644)
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "my-cat", filePath, ui)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	exists, err := labelExists(th.Repository, fileName, th.Id)
+	if err != nil {
+		t.Fatalf("labelExists failed: %v", err)
+	}
+	if !exists {
+		t.Error("expected base label 'my-file.txt' to exist")
+	}
+
+	if !strings.Contains(errBuf.String(), "Added file 'my-file.txt' to category 'my-cat'") {
+		t.Errorf("expected added file message with base label, got: %s", errBuf.String())
+	}
+}
+
+func TestAddCommand_FileCheckError(t *testing.T) {
+	th := setupAddTest(t)
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	// Go's syscall string conversion rejects a NUL byte with EINVAL on
+	// every platform, so fs.FileExists returns an error, not false.
+	err := addCommand(th.Setup, "my-cat", "bad\x00path", ui)
+	if err == nil {
+		t.Fatal("expected error for invalid file path")
+	}
+	if !strings.Contains(err.Error(), "error checking file") {
+		t.Errorf("expected file check error, got: %v", err)
+	}
+}
+
+func TestAddCommand_LabelCheckError(t *testing.T) {
+	th := setupAddTest(t)
+
+	th.Repository = filepath.Join(th.Root, "missing")
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "credential", "my-cred", ui)
+	if err == nil {
+		t.Fatal("expected error for invalid repository")
+	}
+	if !strings.Contains(err.Error(), "failed to check if label exists") {
+		t.Errorf("expected label check error, got: %v", err)
+	}
+}
+
+func TestAddCommand_PathLabelAlreadyExists(t *testing.T) {
+	th := setupAddTest(t)
+
+	fileName := "my-file.txt"
+	th.AddEncryptedFile(fileName, "my-cat", "content")
+
+	filePath := filepath.Join(th.Repository, "sub", fileName)
+	mkdirErr := os.MkdirAll(filepath.Dir(filePath), 0755)
+	if mkdirErr != nil {
+		t.Fatal(mkdirErr)
+	}
+	writeErr := os.WriteFile(filePath, []byte("secret content"), 0644)
+	if writeErr != nil {
+		t.Fatal(writeErr)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "my-cat", filePath, ui)
+	if err == nil {
+		t.Fatal("expected error when base label already exists")
+	}
+	if !strings.Contains(err.Error(), "already exist") {
+		t.Errorf("expected 'already exist' error, got: %v", err)
 	}
 }

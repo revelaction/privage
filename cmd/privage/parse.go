@@ -79,7 +79,7 @@ func parseAddArgs(args []string, ui UI) (string, string, error) {
 		_, _ = fmt.Fprintf(fs.Output(), "  Add a new encrypted file.\n")
 		_, _ = fmt.Fprintf(fs.Output(), "\nArguments:\n")
 		_, _ = fmt.Fprintf(fs.Output(), "  category  A category (e.g., 'credential' or any custom string)\n")
-		_, _ = fmt.Fprintf(fs.Output(), "  label     A label for credentials, or an existing file path\n")
+		_, _ = fmt.Fprintf(fs.Output(), "  label     A label for credentials, or the path of a file to encrypt; only the base name of a path becomes the label\n")
 	}
 
 	if parseErr := fs.Parse(args); parseErr != nil {

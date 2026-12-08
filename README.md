@@ -233,6 +233,8 @@ For example, to encrypt the file `secret-plan.doc` under the category
 privage add work secret-plan.doc
 ```
 
+The second argument is a label, or the path of the file to encrypt, for example `docs/secret-plan.doc`. Only the base name of the path becomes the label, `secret-plan.doc` in this example; the directory part is not part of the label. `add` checks that no encrypted file uses that label yet, and for the credential category it checks the file at the given path: a valid TOML file is encrypted as it is, and a missing file means a new credential is generated.
+
 ## List the encrypted files
 
 To list the encrypted files, use `list`:

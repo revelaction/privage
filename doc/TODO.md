@@ -32,3 +32,13 @@
 
 - `cmd/privage/parse.go` — all `parse*Args` functions return bare values or tuples.
 - `cmd/privage/main.go` — `runCommand` passes those values as separate command parameters.
+
+# cmd/privage add: open the credential source once
+
+The credential path is currently stat'ed via `fs.FileExists`, opened via `credential.ValidateFile`, then opened again in `addFile`; open it once and reuse the descriptor.
+
+- `cmd/privage/add.go` — `addCommand`: `os.Open` once, `credential.Validate(f)`, `f.Seek(0, io.SeekStart)`, pass the open reader to `addFile`.
+- `cmd/privage/add.go` — `addFile`: take the already-open reader instead of calling `os.Open`.
+- `credential/credential.go` — `Validate(io.Reader)` already exists; `ValidateFile` is not needed here.
+- `cmd/privage/write.go` — `encryptSave` stays unchanged; it already takes `io.Reader`.
+- Do not use `fs.OpenFile`; it returns `io.ReadCloser` and drops `Seek`.
