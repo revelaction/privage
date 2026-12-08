@@ -4,7 +4,6 @@
 [![Test](https://github.com/revelaction/privage/actions/workflows/test.yml/badge.svg)](https://github.com/revelaction/privage/actions/workflows/test.yml)
 [![Integration Test](https://github.com/revelaction/privage/actions/workflows/test-integration.yml/badge.svg)](https://github.com/revelaction/privage/actions/workflows/test-integration.yml)
 [![golangci-lint](https://github.com/revelaction/privage/actions/workflows/golangci-lint.yml/badge.svg)](https://github.com/revelaction/privage/actions/workflows/golangci-lint.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/revelaction/privage)](https://goreportcard.com/report/github.com/revelaction/privage)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/revelaction/privage/master/.github/badges/coverage.json)](https://github.com/revelaction/privage/actions/workflows/test.yml)
 [![sloc](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/revelaction/privage/master/.github/badges/sloc.json)](https://github.com/revelaction/privage/actions/workflows/sloc.yml)
 [![deps](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/revelaction/privage/master/.github/badges/deps.json)](https://github.com/revelaction/privage/actions/workflows/dependencies.yml)
@@ -12,7 +11,8 @@
 [![GitHub Release](https://img.shields.io/badge/built_with-Go-00ADD8.svg?style=flat)]()
 
 `privage` is a terminal based password manager and general file encryption tool that
-relies on [age](https://age-encryption.org/v1) for encryption. Optionally it uses a 
+relies on [age](https://age-encryption.org/v1) with hybrid post-quantum
+(ML-KEM-768 + X25519) keys for encryption. Optionally it uses a
 [yubikey](https://developers.yubico.com/PIV/) for encryption of the age key.
 
 The main goal of privage is to have your secrets (credentials and other
