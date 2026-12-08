@@ -28,7 +28,7 @@ import (
 //
 // DOCUMENTED BUT NOT PREVENTABLE (panics before error handling):
 // • Nil identity (panics at s.Id.Id.Recipient())
-// • Nil header (panics at h.Pad())
+// • Nil header (panics at h.Marshal())
 // • Nil setup (panics at various points)
 //
 // # We trust the internal caller has validated the inputs
@@ -37,7 +37,7 @@ import (
 // • age.Encrypt() failure for header (requires mocking age library)
 // • ageWr.Write() failure on memory buffer (memory writes rarely fail)
 // • ageWr.Close() failure on memory buffer (memory operations rarely fail)
-// • header.PadEncrypted() failure (depends on header package implementation)
+// • header.Pad() failure (depends on header package implementation)
 // • ageContentWr.Close() failure in defer (age library internal errors)
 // • bufFile.Flush() failure in defer (requires disk exhaustion)
 // • f.Write(headerPadded) failure after successful open (requires disk exhaustion mid-write)
@@ -99,10 +99,7 @@ func TestEncryptSave_HappyPath(t *testing.T) {
 	}
 
 	// Verify: file was created with expected name
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	filePath := filepath.Join(tempDir, expectedFileName)
 
 	fileInfo, err := os.Stat(filePath)
@@ -128,7 +125,7 @@ func TestEncryptSave_HappyPath(t *testing.T) {
 
 	// The file contains: [padded encrypted header][encrypted content]
 	// We need to skip the header part and decrypt the content
-	// Header size after padding is known (from header.PadEncrypted)
+	// Header size after padding is known (from header.Pad)
 
 	// For this test, we just verify the file exists and has content
 	// A more thorough test would decrypt and verify the content matches
@@ -165,10 +162,7 @@ func TestEncryptSave_EmptyContent(t *testing.T) {
 	}
 
 	// Verify file exists
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	filePath := filepath.Join(tempDir, expectedFileName)
 
 	if _, err := os.Stat(filePath); err != nil {
@@ -207,10 +201,7 @@ func TestEncryptSave_LargeContent(t *testing.T) {
 		t.Fatalf("encryptSave with large content failed: %v", err)
 	}
 
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	filePath := filepath.Join(tempDir, expectedFileName)
 
 	fileInfo, err := os.Stat(filePath)
@@ -375,10 +366,7 @@ func TestEncryptSave_ContentReadFailure(t *testing.T) {
 	}
 
 	// Verify partial file exists (we don't delete on error)
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	filePath := filepath.Join(tempDir, expectedFileName)
 
 	if _, err := os.Stat(filePath); err != nil {
@@ -416,10 +404,7 @@ func TestEncryptSave_FileOverwrite(t *testing.T) {
 		t.Fatalf("first encryptSave failed: %v", err)
 	}
 
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	filePath := filepath.Join(tempDir, expectedFileName)
 
 	firstFileInfo, err := os.Stat(filePath)
@@ -470,14 +455,6 @@ func TestFileName(t *testing.T) {
 			suffix: "",
 		},
 		{
-			name: "empty category",
-			header: &header.Header{
-				Label:    "password",
-				Category: "",
-			},
-			suffix: "",
-		},
-		{
 			name: "different suffix",
 			header: &header.Header{
 				Label:    "test",
@@ -489,10 +466,7 @@ func TestFileName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			name, err := fileName(tt.header, testID, tt.suffix)
-			if err != nil {
-				t.Fatalf("fileName failed: %v", err)
-			}
+			name := fileName(tt.header, testID, tt.suffix)
 
 			// Verify filename format: [64 hex chars][suffix]
 			if !strings.HasSuffix(name, tt.suffix+PrivageExtension) {
@@ -506,10 +480,7 @@ func TestFileName(t *testing.T) {
 			}
 
 			// Verify deterministic: same input = same output
-			name2, err := fileName(tt.header, testID, tt.suffix)
-			if err != nil {
-				t.Fatalf("fileName (2nd call) failed: %v", err)
-			}
+			name2 := fileName(tt.header, testID, tt.suffix)
 			if name != name2 {
 				t.Errorf("fileName not deterministic: %s != %s", name, name2)
 			}
@@ -532,18 +503,9 @@ func TestFileName_Uniqueness(t *testing.T) {
 	h2 := &header.Header{Label: "password2", Category: "work"}
 	h3 := &header.Header{Label: "password1", Category: "personal"}
 
-	name1, err := fileName(h1, testID, "")
-	if err != nil {
-		t.Fatalf("fileName 1 failed: %v", err)
-	}
-	name2, err := fileName(h2, testID, "")
-	if err != nil {
-		t.Fatalf("fileName 2 failed: %v", err)
-	}
-	name3, err := fileName(h3, testID, "")
-	if err != nil {
-		t.Fatalf("fileName 3 failed: %v", err)
-	}
+	name1 := fileName(h1, testID, "")
+	name2 := fileName(h2, testID, "")
+	name3 := fileName(h3, testID, "")
 
 	// All should be different
 	if name1 == name2 {
@@ -571,14 +533,8 @@ func TestFileName_IncludesIdentity(t *testing.T) {
 
 	h := &header.Header{Label: "password", Category: "work"}
 
-	name1, err := fileName(h, id.Identity{Id: identity1}, "")
-	if err != nil {
-		t.Fatalf("fileName 1 failed: %v", err)
-	}
-	name2, err := fileName(h, id.Identity{Id: identity2}, "")
-	if err != nil {
-		t.Fatalf("fileName 2 failed: %v", err)
-	}
+	name1 := fileName(h, id.Identity{Id: identity1}, "")
+	name2 := fileName(h, id.Identity{Id: identity2}, "")
 
 	if name1 == name2 {
 		t.Error("same header with different identities produced same filename")
@@ -617,10 +573,7 @@ func TestEncryptSave_DifferentHeaders(t *testing.T) {
 			t.Fatalf("encryptSave for header %d failed: %v", i, err)
 		}
 
-		filename, err := fileName(h, s.Id, "")
-		if err != nil {
-			t.Fatalf("fileName failed: %v", err)
-		}
+		filename := fileName(h, s.Id, "")
 		filenames = append(filenames, filename)
 	}
 
@@ -645,7 +598,7 @@ func TestEncryptSave_DifferentHeaders(t *testing.T) {
 }
 
 // If your header.Header has methods that can fail, you might need to test those
-// However, if Pad() always succeeds on valid header structs, this path is hard to test.
+// However, if header.Pad() always succeeds on valid header structs, this path is hard to test.
 
 // TestEncryptSave_HeaderWriteError attempts to trigger write error during header encryption.
 // Note: This is difficult to trigger since we're writing to a memory buffer which
@@ -675,15 +628,15 @@ func TestEncryptSave_HeaderCloseError(t *testing.T) {
 }
 
 // TestEncryptSave_PadEncryptedError tests header padding failure.
-// This depends on what header.PadEncrypted() actually does and when it fails.
+// This depends on what header.Pad() actually does and when it fails.
 func TestEncryptSave_PadEncryptedError(t *testing.T) {
-	// This test depends on the implementation of header.PadEncrypted()
+	// This test depends on the implementation of header.Pad()
 	// If that function can fail (e.g., with malformed input), we should test it.
 
-	// Example approach if PadEncrypted fails on certain inputs:
-	t.Skip("Skipping: Requires knowledge of header.PadEncrypted() failure modes")
+	// Example approach if header.Pad() fails on certain inputs:
+	t.Skip("Skipping: Requires knowledge of header.Pad() failure modes")
 
-	// If header.PadEncrypted() can return errors for certain encrypted data,
+	// If header.Pad() can return errors for certain encrypted data,
 	// we would need to:
 	// 1. Understand what inputs cause it to fail
 	// 2. Craft a scenario that produces such inputs
@@ -751,7 +704,7 @@ func TestEncryptSave_NilHeader(t *testing.T) {
 
 	content := strings.NewReader("test content")
 
-	// This will panic during h.Pad() call
+	// This will panic during h.Marshal() call
 	defer func() {
 		if r := recover(); r != nil {
 			t.Logf("Function panics with nil header (current behavior): %v", r)
@@ -806,10 +759,7 @@ func TestEncryptSave_HeaderFileWriteError(t *testing.T) {
 
 	// Pre-create the temp file and make it read-only
 	// This simulates a collision or permission issue with the temporary file
-	expectedFileName, err := fileName(h, s.Id, "")
-	if err != nil {
-		t.Fatalf("fileName failed: %v", err)
-	}
+	expectedFileName := fileName(h, s.Id, "")
 	// Target the .tmp file because that's what encryptSave tries to create/open
 	filePath := filepath.Join(tempDir, expectedFileName+".tmp")
 

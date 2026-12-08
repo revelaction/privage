@@ -6,7 +6,49 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"unicode"
+
+	"github.com/revelaction/privage/header"
 )
+
+func hasControl(s string) bool {
+	return strings.ContainsFunc(s, unicode.IsControl)
+}
+
+func validateLabel(label string) error {
+	if label == "" {
+		return errors.New("label must not be empty")
+	}
+	if len(label) > header.MaxLenghtLabel {
+		return fmt.Errorf("label length is greater than max allowed (%d bytes)", header.MaxLenghtLabel)
+	}
+	if hasControl(label) {
+		return errors.New("label must not contain line breaks or control characters")
+	}
+	if label == "." || label == ".." {
+		return fmt.Errorf("label %q is not a valid file name", label)
+	}
+	if strings.ContainsAny(label, `/\`) {
+		return errors.New("label must not contain path separators")
+	}
+
+	return nil
+}
+
+func validateCategory(cat string) error {
+	if cat == "" {
+		return errors.New("category must not be empty")
+	}
+	if len(cat) > header.MaxLenghtCategory {
+		return fmt.Errorf("category length is greater than max allowed (%d bytes)", header.MaxLenghtCategory)
+	}
+	if hasControl(cat) {
+		return errors.New("category must not contain line breaks or control characters")
+	}
+
+	return nil
+}
 
 func parseCatArgs(args []string, ui UI) (string, error) {
 	fs := flag.NewFlagSet("cat", flag.ContinueOnError)
@@ -102,14 +144,12 @@ func parseAddArgs(args []string, ui UI) (string, string, error) {
 	}
 
 	cat := addArgs[0]
-	if len(cat) > 32 {
-		return "", "", errors.New("first argument (category) length is greater than max allowed")
+	err := validateCategory(cat)
+	if err != nil {
+		return "", "", err
 	}
 
 	label := addArgs[1]
-	if len(label) > 128 {
-		return "", "", errors.New("second argument (label) length is greater than max allowed")
-	}
 
 	return cat, label, nil
 }
@@ -219,6 +259,11 @@ func parseRenameArgs(args []string, ui UI) (string, string, error) {
 		return "", "", errors.New("rename command needs two arguments: <source> <destination>")
 	}
 
+	err := validateLabel(renameArgs[1])
+	if err != nil {
+		return "", "", err
+	}
+
 	return renameArgs[0], renameArgs[1], nil
 }
 
@@ -251,6 +296,11 @@ func parseRenameCatArgs(args []string, ui UI) (string, string, error) {
 		fs.SetOutput(ui.Err)
 		fs.Usage()
 		return "", "", errors.New("rename-cat command needs two arguments: <label> <category>")
+	}
+
+	err := validateCategory(rcArgs[1])
+	if err != nil {
+		return "", "", err
 	}
 
 	return rcArgs[0], rcArgs[1], nil

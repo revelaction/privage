@@ -11,10 +11,11 @@ import (
 
 // renameCommand renames an encrypted file by replacing its label.
 //
-// Because the filename is a hash of the header (label + category + public key),
-// renaming requires decrypting the source file and re-encrypting it under a new
-// header. The operation follows a write-then-delete order to ensure that a
-// failure at any point never results in data loss:
+// Because the filename is an HMAC of the header (label + category)
+// keyed with the age identity secret, renaming requires decrypting the
+// source file and re-encrypting it under a new header. The operation
+// follows a write-then-delete order to ensure that a failure at any
+// point never results in data loss:
 //
 //  1. Write the new encrypted file (encryptSave is itself atomic via .tmp + rename).
 //  2. Remove the source file.

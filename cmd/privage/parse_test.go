@@ -6,6 +6,8 @@ import (
 	"flag"
 	"strings"
 	"testing"
+
+	"github.com/revelaction/privage/header"
 )
 
 func TestParseCatArgs(t *testing.T) {
@@ -148,18 +150,21 @@ func TestParseAddArgs(t *testing.T) {
 	t.Run("CategoryTooLong", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		_, _, err := parseAddArgs([]string{strings.Repeat("a", 33), "lab"}, ui)
+		_, _, err := parseAddArgs([]string{strings.Repeat("a", header.MaxLenghtCategory+1), "lab"}, ui)
 		if err == nil {
 			t.Fatal("expected error for long category")
 		}
 	})
 
-	t.Run("LabelTooLong", func(t *testing.T) {
+	t.Run("PathLabelAllowed", func(t *testing.T) {
 		var outBuf, errBuf bytes.Buffer
 		ui := UI{Out: &outBuf, Err: &errBuf}
-		_, _, err := parseAddArgs([]string{"cat", strings.Repeat("a", 129)}, ui)
-		if err == nil {
-			t.Fatal("expected error for long label")
+		cat, lab, err := parseAddArgs([]string{"my-cat", "/tmp/my-file.txt"}, ui)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cat != "my-cat" || lab != "/tmp/my-file.txt" {
+			t.Errorf("got %q/%q, want %q/%q", cat, lab, "my-cat", "/tmp/my-file.txt")
 		}
 	})
 }
@@ -700,6 +705,15 @@ func TestParseRenameArgs(t *testing.T) {
 			t.Error("expected error message in Err buffer")
 		}
 	})
+
+	t.Run("InvalidDestination", func(t *testing.T) {
+		var outBuf, errBuf bytes.Buffer
+		ui := UI{Out: &outBuf, Err: &errBuf}
+		_, _, err := parseRenameArgs([]string{"old", "bad/name"}, ui)
+		if err == nil {
+			t.Fatal("expected error for destination label with a path separator")
+		}
+	})
 }
 
 func TestParseRenameCatArgs(t *testing.T) {
@@ -738,4 +752,63 @@ func TestParseRenameCatArgs(t *testing.T) {
 			t.Error("expected error message in Err buffer")
 		}
 	})
+
+	t.Run("InvalidCategory", func(t *testing.T) {
+		var outBuf, errBuf bytes.Buffer
+		ui := UI{Out: &outBuf, Err: &errBuf}
+		_, _, err := parseRenameCatArgs([]string{"label", "bad\ncategory"}, ui)
+		if err == nil {
+			t.Fatal("expected error for category with a control character")
+		}
+	})
+}
+
+func TestValidateLabel(t *testing.T) {
+	tests := []struct {
+		name    string
+		label   string
+		wantErr bool
+	}{
+		{"Valid", "my_password.toml", false},
+		{"ValidWithSpaces", "my password.toml", false},
+		{"Empty", "", true},
+		{"TooLong", strings.Repeat("a", header.MaxLenghtLabel+1), true},
+		{"Control", "my\nlabel", true},
+		{"Dot", ".", true},
+		{"DotDot", "..", true},
+		{"Slash", "a/b", true},
+		{"Backslash", `a\b`, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateLabel(tt.label)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("validateLabel(%q) error = %v, wantErr %v", tt.label, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateCategory(t *testing.T) {
+	tests := []struct {
+		name     string
+		category string
+		wantErr  bool
+	}{
+		{"Valid", "credential", false},
+		{"ValidWithSpaces", "work stuff", false},
+		{"Empty", "", true},
+		{"TooLong", strings.Repeat("a", header.MaxLenghtCategory+1), true},
+		{"Control", "work\nstuff", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateCategory(tt.category)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("validateCategory(%q) error = %v, wantErr %v", tt.category, err, tt.wantErr)
+			}
+		})
+	}
 }

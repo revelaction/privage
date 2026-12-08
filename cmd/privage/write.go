@@ -20,8 +20,7 @@ import (
 // concatenates both encrypted payloads.
 //
 // It saves the concatenated encrypted payloads on an age file atomically.
-// The name of the file is a hash of the header (label and category) and the
-// public age key.
+// The name of the file is an HMAC of the header keyed with the age identity secret.
 //
 // Uses atomic write pattern: writes to temp file, then renames on success.
 func encryptSave(h *header.Header, suffix string, content io.Reader, s *setup.Setup) (err error) {
@@ -33,14 +32,7 @@ func encryptSave(h *header.Header, suffix string, content io.Reader, s *setup.Se
 		return fmt.Errorf("failed to create age encryptor for header: %w", err)
 	}
 
-	headerBytes, err := h.Pad()
-	if err != nil {
-		// Join the error from Close (if any) with the padding error
-		if closeErr := ageWr.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("failed to close header encryptor: %w", closeErr))
-		}
-		return fmt.Errorf("failed to pad header: %w", err)
-	}
+	headerBytes := h.Marshal()
 
 	_, err = ageWr.Write(headerBytes)
 	if err != nil {
@@ -56,16 +48,13 @@ func encryptSave(h *header.Header, suffix string, content io.Reader, s *setup.Se
 	}
 
 	// Step 2: Pad the encrypted header to fixed size
-	headerPadded, err := header.PadEncrypted(buf.Bytes())
+	headerPadded, err := header.Pad(buf.Bytes())
 	if err != nil {
 		return fmt.Errorf("failed to pad encrypted header: %w", err)
 	}
 
 	// Step 3: Generate final and temporary file paths
-	fname, err := fileName(h, s.Id, suffix)
-	if err != nil {
-		return fmt.Errorf("failed to generate filename: %w", err)
-	}
+	fname := fileName(h, s.Id, suffix)
 	finalPath := filepath.Join(s.Repository, fname)
 	tmpPath := finalPath + ".tmp"
 
@@ -150,12 +139,9 @@ func encryptSave(h *header.Header, suffix string, content io.Reader, s *setup.Se
 	return nil
 }
 
-// fileName generates the file name of a privage encrypted file.
-// The hash is a function of the header and the age public key.
-func fileName(h *header.Header, identity id.Identity, suffix string) (string, error) {
-	hashStr, err := h.Hash(identity.Id.Recipient().String())
-	if err != nil {
-		return "", fmt.Errorf("failed to generate header hash: %w", err)
-	}
-	return hashStr + suffix + PrivageExtension, nil
+// fileName returns the file name of a privage encrypted file.
+// The name is an HMAC of the header keyed with the age identity secret.
+func fileName(h *header.Header, identity id.Identity, suffix string) string {
+	hashStr := h.Hash([]byte(identity.Id.String()))
+	return hashStr + suffix + PrivageExtension
 }

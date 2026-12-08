@@ -2,19 +2,21 @@ package header
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 const (
 	BlockSize          = 2048 // bytes
 	MaxLenghtCategory  = 40
-	MaxLenghtLabel     = 200
+	MaxLenghtLabel     = 255
 	CategoryCredential = "credential"
 
-	maxLenghtVersion = 5
-	version          = "v1"
+	version = "privage/v2"
 	// ageHeaderPrefix is the magic string that marks the start of an age binary file header.
 	//
 	// Per the Age specification (https://age-encryption.org/v1):
@@ -31,35 +33,27 @@ func (h *Header) IsCredential() bool {
 	return h.Category == CategoryCredential
 }
 
-// Hash generates a deterministic hash of the header and the age identity.
+// Hash returns the file name hash of the header.
 //
-// ageIdentity is the string representation of the age public key (recipient).
-// This hash is used to generate unique filenames for encrypted content, ensuring
-// that the same content encrypted for different identities results in different files.
-func (h *Header) Hash(ageIdentity string) (string, error) {
-	padded, err := h.Pad()
-	if err != nil {
-		return "", fmt.Errorf("failed to pad header for hashing: %w", err)
-	}
-
-	hashInput := append(padded, []byte(ageIdentity)...)
-	sum := sha256.Sum256(hashInput)
-
-	return fmt.Sprintf("%x", sum), nil
+// The secret is the age identity secret. HMAC keeps the name deterministic
+// so nobody can test label guesses without the secret.
+func (h *Header) Hash(secret []byte) string {
+	mac := hmac.New(sha256.New, secret)
+	_, _ = mac.Write(h.Marshal())
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 // Header represents the metadata of an encrypted file.
 //
 // This metadata is serialized and encrypted at the start of a privage file.
 type Header struct {
-	Version  string
 	Category string
 	Label    string
 
 	// Path of the privage file containing the header
 	Path string
 
-	// Error when unpadding or decrypting the header of the  file
+	// Error when reading, decrypting, or parsing the header of the file.
 	Err error
 }
 
@@ -72,70 +66,45 @@ func (h *Header) String() string {
 	return fmt.Sprintf("💼 %s  🔖%s", h.Label, h.Category)
 }
 
-// Pad returns a serialized version of the header using LEFT padding
-// to maintain backward compatibility with existing files.
-// It returns an error if any field exceeds its maximum allowed byte length.
-func (h *Header) Pad() ([]byte, error) {
-	buf := new(bytes.Buffer)
-
-	// 1. Version
-	vBytes := []byte(version)
-	padLen := maxLenghtVersion - len(vBytes)
-	if padLen < 0 {
-		return nil, fmt.Errorf("version constant exceeds maximum length of %d bytes", maxLenghtVersion)
-	}
-	buf.Write(bytes.Repeat([]byte{paddingChar}, padLen))
-	buf.Write(vBytes)
-
-	// 2. Category
-	catBytes := []byte(h.Category)
-	padLen = MaxLenghtCategory - len(catBytes)
-	if padLen < 0 {
-		return nil, fmt.Errorf("category exceeds maximum length of %d bytes", MaxLenghtCategory)
-	}
-	buf.Write(bytes.Repeat([]byte{paddingChar}, padLen))
-	buf.Write(catBytes)
-
-	// 3. Label
-	labelBytes := []byte(h.Label)
-	padLen = MaxLenghtLabel - len(labelBytes)
-	if padLen < 0 {
-		return nil, fmt.Errorf("label exceeds maximum length of %d bytes", MaxLenghtLabel)
-	}
-	buf.Write(bytes.Repeat([]byte{paddingChar}, padLen))
-	buf.Write(labelBytes)
-
-	// 4. Safety Check
-	if buf.Len() > BlockSize {
-		return nil, fmt.Errorf("internal error: padded header size %d exceeds BlockSize %d", buf.Len(), BlockSize)
-	}
-
-	return buf.Bytes(), nil
+// Marshal returns the serialized header as three newline-terminated
+// lines: the format marker, the category, and the label.
+func (h *Header) Marshal() []byte {
+	return []byte(version + "\n" + h.Category + "\n" + h.Label + "\n")
 }
 
-// Parse parses a serialized version of a header.
-func Parse(h []byte) *Header {
-	res := &Header{}
+// Parse parses the decrypted header bytes.
+//
+// The header is exactly three newline-terminated lines. A wrong marker,
+// a missing or extra line, an empty category or label, or a missing final
+// newline is reported as corruption.
+func Parse(h []byte) (*Header, error) {
+	const headerParts = 4 // marker, category, label, and the empty tail after the final newline
 
-	// Slice strictly by byte offsets
-	res.Version = string(bytes.TrimLeft(h[:maxLenghtVersion], string(paddingChar)))
+	parts := strings.Split(string(h), "\n")
+	if len(parts) != headerParts || parts[headerParts-1] != "" {
+		return nil, errors.New("header must contain exactly three newline-terminated lines")
+	}
+	if parts[0] != version {
+		return nil, fmt.Errorf("unexpected header marker %q", parts[0])
+	}
+	if parts[1] == "" {
+		return nil, errors.New("header category is empty")
+	}
+	if parts[2] == "" {
+		return nil, errors.New("header label is empty")
+	}
 
-	offset := maxLenghtVersion
-	res.Category = string(bytes.TrimLeft(h[offset:offset+MaxLenghtCategory], string(paddingChar)))
-
-	offset += MaxLenghtCategory
-	res.Label = string(bytes.TrimLeft(h[offset:], string(paddingChar)))
-
-	return res
+	return &Header{Category: parts[1], Label: parts[2]}, nil
 }
 
-// PadEncrypted fills the encrypted (with age) header up to BlockSize with paddingChar
-// characters
-func PadEncrypted(header []byte) ([]byte, error) {
-	diff := BlockSize - len(header)
-	pad := bytes.Repeat([]byte{paddingChar}, diff)
-	padded := append(pad, header...)
-	return padded, nil
+// Pad left-pads the encrypted header stream with spaces up to BlockSize.
+func Pad(encrypted []byte) ([]byte, error) {
+	if len(encrypted) > BlockSize {
+		return nil, fmt.Errorf("encrypted header is %d bytes, exceeding BlockSize %d", len(encrypted), BlockSize)
+	}
+
+	pad := bytes.Repeat([]byte{paddingChar}, BlockSize-len(encrypted))
+	return append(pad, encrypted...), nil
 }
 
 // Unpad removes the filled characters of a encrypted header.

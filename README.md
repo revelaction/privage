@@ -459,8 +459,12 @@ privage rotate -p 86 --clean
 The content of a `privage` encrypted file is the byte concatenation of two
 `age` encrypted payloads:
 
-The first encrypted payload (the header) contains the file name and a category
-(plus a version of the header). This encrypted payload is padded to 2048 bytes.
+The first encrypted payload (the header) contains the file name and a category.
+The header is the three-line v2 format: three newline-terminated lines — the
+`privage/v2` marker, the category, and the label. This encrypted payload is
+padded to 2048 bytes.
+
+This binary reads only v2 headers, so v1 files are no longer readable.
 
 
 The second encrypted payload contains the file contents.
@@ -472,9 +476,10 @@ and are ignored during scanning.
 When listing the encrypted files, `privage` scans all encrypted files, retrieves the
 encrypted header payload and decrypts it, presenting the header.
 
-When writing the encrypted file, `privage` hashes the header and the public age
-key, and uses the hash as name of the encrypted file. Encrypted
-`privage` file names look like this:
+When writing the encrypted file, the file name is an HMAC-SHA-256 of the
+serialized header keyed with the age identity secret, and `privage` uses that
+hash as the name of the encrypted file. Encrypted `privage` file names look
+like this:
 
 ```console
 425020f87e753ebe4dba67a872de04b7ce7350a63af9f74c1b7c4d633b41573c.privage

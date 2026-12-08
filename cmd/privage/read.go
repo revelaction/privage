@@ -116,10 +116,15 @@ func headerGenerator(repoDir string, identity id.Identity) (<-chan *header.Heade
 				return nil
 			}
 
-			h = header.Parse(out.Bytes())
-			h.Path = path
+			parsedHeader, parseErr := header.Parse(out.Bytes())
+			if parseErr != nil {
+				h.Err = fmt.Errorf("could not parse header in file %s: %w", path, parseErr)
+				ch <- h
+				return nil
+			}
 
-			ch <- h
+			parsedHeader.Path = path
+			ch <- parsedHeader
 			return nil
 		})
 

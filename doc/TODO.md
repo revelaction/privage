@@ -42,3 +42,13 @@ The credential path is currently stat'ed via `fs.FileExists`, opened via `creden
 - `credential/credential.go` — `Validate(io.Reader)` already exists; `ValidateFile` is not needed here.
 - `cmd/privage/write.go` — `encryptSave` stays unchanged; it already takes `io.Reader`.
 - Do not use `fs.OpenFile`; it returns `io.ReadCloser` and drops `Seek`.
+
+# cmd/privage rotate: put the bug of rotate in todo with the pointer to the fix
+
+First `privage rotate` fails with `could not open key file .../privage-key-rotate.txt: no such file or directory`, before any re-encryption; reproduced in the manual sandbox of `impl-header-v2.md` (Verification Phase) on both the v2 header code and clean HEAD, so it is pre-existing and unrelated to the header format.
+
+- `cmd/privage/rotate.go` — `rotate`, non-PIV branch (lines 82-93): `fs.OpenFile(idRotatePath)` errors when `privage-key-rotate.txt` does not exist yet and the function returns immediately.
+- `cmd/privage/rotate.go` — `rotate`, PIV branch (lines 60-81): same unconditional open-and-return pattern before loading the rotate key.
+- `cmd/privage/rotate.go` — `rotate`, create branch (lines 122-202): guarded by `idRotate.Err != nil`, but unreachable for a missing rotate key file because the open error returns earlier; fix pointer: treat a missing rotate key file as `idRotate.Err` set (skip the load instead of returning) so the create branch runs on first rotate.
+- `fs/fs.go` — `OpenFile` (lines 119-121): plain `os.Open`, so a missing file surfaces as an error to the caller above.
+- Regression: commit `e3ca671` (2026-01-03, “refactor: use fs.OpenFile for identity loading”) replaced `id.Load(idRotatePath)` — which recorded the failure in `idRotate.Err` and let the create branch run — with `fs.OpenFile` plus an immediate return on error; commit `dc86d0a` (same day) did the same for the PIV branch.

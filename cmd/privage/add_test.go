@@ -301,3 +301,15 @@ func TestAddCommand_PathLabelAlreadyExists(t *testing.T) {
 		t.Errorf("expected 'already exist' error, got: %v", err)
 	}
 }
+
+func TestAddCommand_InvalidLabel(t *testing.T) {
+	th := setupAddTest(t)
+
+	var outBuf, errBuf bytes.Buffer
+	ui := UI{Out: &outBuf, Err: &errBuf}
+
+	err := addCommand(th.Setup, "my-cat", "bad/name", ui)
+	if err == nil {
+		t.Fatal("expected error for label with a path separator")
+	}
+}

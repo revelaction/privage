@@ -14,8 +14,9 @@ import (
 )
 
 // addCommand is a pure logic worker for adding encrypted files.
-// It assumes that category and labelOrPath have been validated by the driver in main.go.
+// It assumes that category has been validated by the driver in main.go.
 // labelOrPath is a label when no file exists at it, or the path of the file to encrypt when one does.
+// The final label is validated here because a path is reduced to its base name.
 func addCommand(s *setup.Setup, cat string, labelOrPath string, ui UI) error {
 	isFile, err := fs.FileExists(labelOrPath)
 	if err != nil {
@@ -25,6 +26,11 @@ func addCommand(s *setup.Setup, cat string, labelOrPath string, ui UI) error {
 	label := labelOrPath
 	if isFile {
 		label = filepath.Base(labelOrPath)
+	}
+
+	err = validateLabel(label)
+	if err != nil {
+		return err
 	}
 
 	exists, err := labelExists(s.Repository, label, s.Id)

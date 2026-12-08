@@ -17,7 +17,7 @@ func TestCatCommand(t *testing.T) {
 		{
 			name: "Success",
 			setupData: func(th *TestHelper) {
-				th.AddEncryptedFile("secret.txt", "", "real secret content")
+				th.AddEncryptedFile("secret.txt", "test", "real secret content")
 			},
 			label:          "secret.txt",
 			expectedOutput: "real secret content",

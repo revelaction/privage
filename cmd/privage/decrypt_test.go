@@ -45,7 +45,7 @@ func TestDecryptCommand(t *testing.T) {
 	// 2. Encrypt a file
 	label := "target.txt"
 	content := "decrypted payload"
-	h := &header.Header{Label: label}
+	h := &header.Header{Category: "test", Label: label}
 	if err := encryptSave(h, "", strings.NewReader(content), s); err != nil {
 		t.Fatal(err)
 	}

@@ -28,19 +28,15 @@ func createTestAgeFile(t *testing.T, dir, filename string, h *header.Header, ide
 	if err != nil {
 		t.Fatalf("failed to create age encryptor: %v", err)
 	}
-	headerBytes, err := h.Pad()
-	if err != nil {
-		t.Fatalf("failed to pad header: %v", err)
-	}
-	if _, err := ageWr.Write(headerBytes); err != nil {
-		t.Fatalf("failed to write padded header to age: %v", err)
+	if _, err := ageWr.Write(h.Marshal()); err != nil {
+		t.Fatalf("failed to write header to age: %v", err)
 	}
 	if err := ageWr.Close(); err != nil {
 		t.Fatalf("failed to close age encryptor: %v", err)
 	}
 
 	// 2. Pad Encrypted Header to BlockSize
-	padded, err := header.PadEncrypted(buf.Bytes())
+	padded, err := header.Pad(buf.Bytes())
 	if err != nil {
 		t.Fatalf("failed to pad encrypted header: %v", err)
 	}
@@ -147,7 +143,7 @@ func TestHeaderGenerator(t *testing.T) {
 
 		// 1. Valid file in root
 		rootName := validHexName("root")
-		createTestAgeFile(t, tmpDir, rootName, &header.Header{Label: "root"}, identity)
+		createTestAgeFile(t, tmpDir, rootName, &header.Header{Category: "test", Label: "root"}, identity)
 
 		// 2. File in subdirectory (should be ignored)
 		subDir := filepath.Join(tmpDir, "subdir")
@@ -155,7 +151,7 @@ func TestHeaderGenerator(t *testing.T) {
 			t.Fatalf("failed to create subdir: %v", err)
 		}
 		subName := validHexName("sub")
-		createTestAgeFile(t, subDir, subName, &header.Header{Label: "sub"}, identity)
+		createTestAgeFile(t, subDir, subName, &header.Header{Category: "test", Label: "sub"}, identity)
 
 		gen, err := headerGenerator(tmpDir, privageId)
 		if err != nil {
@@ -179,7 +175,7 @@ func TestHeaderGenerator(t *testing.T) {
 
 		// 1. Valid file
 		validName := validHexName("valid")
-		createTestAgeFile(t, tmpDir, validName, &header.Header{Label: "valid"}, identity)
+		createTestAgeFile(t, tmpDir, validName, &header.Header{Category: "test", Label: "valid"}, identity)
 
 		// 2. Malformed file (too short)
 		shortName := validHexName("short")
@@ -191,7 +187,7 @@ func TestHeaderGenerator(t *testing.T) {
 		// 3. Wrong identity file
 		wrongKeyName := validHexName("wrong_key")
 		otherIdentity, _ := age.GenerateHybridIdentity()
-		createTestAgeFile(t, tmpDir, wrongKeyName, &header.Header{Label: "wrong"}, otherIdentity)
+		createTestAgeFile(t, tmpDir, wrongKeyName, &header.Header{Category: "test", Label: "wrong"}, otherIdentity)
 
 		gen, err := headerGenerator(tmpDir, privageId)
 		if err != nil {
@@ -220,6 +216,22 @@ func TestHeaderGenerator(t *testing.T) {
 		// Verify wrong key
 		if results[wrongKeyName+PrivageExtension].Err == nil {
 			t.Error("wrong_key file should have error")
+		}
+	})
+
+	t.Run("InvalidMetadata", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		name := validHexName("invalid")
+		createTestAgeFile(t, tmpDir, name, &header.Header{Label: "invalid"}, identity)
+
+		gen, err := headerGenerator(tmpDir, privageId)
+		if err != nil {
+			t.Fatalf("headerGenerator failed: %v", err)
+		}
+
+		h := <-gen
+		if h.Err == nil {
+			t.Error("expected parse error for empty category")
 		}
 	})
 
