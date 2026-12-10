@@ -67,6 +67,7 @@ You may want to use privage if:
 # Features
 
 - `privage` uses the golang [age API](https://github.com/FiloSottile/age/blob/main/age.go) for encryption of files.
+- `privage` uses the post-quantum ML-KEM-768 + X25519 algorithm from age.
 - privage can use a yubikey (PIV smart card) to encrypt the age secret key. See [Yubikey](#markdown-header-yubikey)   
 - privage uses `categories` to allow classification of the encrypted files. 
 - Encrypted files do not reveal any metadata. `privage` encrypted files names are hashes of the file name and the category. See [design](#design)   
