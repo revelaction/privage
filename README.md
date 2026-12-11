@@ -128,6 +128,12 @@ cd <path to secrets store>
 go run scripts/migratev1-to-v2.go -k <path to v1 key>
 ```
 
+To use local binaries instead of downloading releases, set `PRIVAGE_BIN_V1` and `PRIVAGE_BIN_V2`:
+
+```console
+PRIVAGE_BIN_V1=<path to v1 binary> PRIVAGE_BIN_V2=<path to v2 binary> go run scripts/migratev1-to-v2.go -k <path to v1 key>
+```
+
 # Usage
 
 ## Initialize a directory for your credentials and other encrypted files
