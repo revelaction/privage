@@ -42,6 +42,7 @@ You may want to use privage if:
     - [privage](#privage)
     - [Build without Yubikey support](#build-without-yubikey-support)
   - [Migration from v0.30.0 or older](#migration-from-v0300-or-older)
+  - [Migration from v0.36.0 or older to v0.40.0 or newer](#migration-from-v0360-or-older-to-v0400-or-newer)
 - [Usage](#usage)
   - [Initialize a directory for your credentials and other encrypted files](#initialize-a-directory-for-your-credentials-and-other-encrypted-files)
   - [Stateless usage (automation)](#stateless-usage-automation)
