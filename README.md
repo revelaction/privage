@@ -119,6 +119,15 @@ find . -maxdepth 1 -name "*.age" -type f -exec sh -c 'mv "$1" "${1%.age}.privage
 
 If you use git, you also need to update your `.gitignore` file to replace `!*.age` with `!*.privage` and run `git add .` to stage the renamed files.
 
+## Migration from v0.36.0 or older to v0.40.0 or newer
+
+`v0.40.0` encrypts with hybrid post-quantum keys (ML-KEM-768 + X25519) and cannot read files encrypted with the older X25519 key.
+
+```console
+cd <path to secrets store>
+go run scripts/migratev1-to-v2.go -k <path to v1 key>
+```
+
 # Usage
 
 ## Initialize a directory for your credentials and other encrypted files
