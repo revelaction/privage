@@ -135,6 +135,8 @@ To use local binaries instead of downloading releases, set `PRIVAGE_BIN_V1` and 
 PRIVAGE_BIN_V1=<path to v1 binary> PRIVAGE_BIN_V2=<path to v2 binary> go run scripts/migratev1-to-v2.go -k <path to v1 key>
 ```
 
+See [scripts/README.md](scripts/README.md) for details on the migration script.
+
 # Usage
 
 ## Initialize a directory for your credentials and other encrypted files
