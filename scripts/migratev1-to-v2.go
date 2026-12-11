@@ -5,6 +5,9 @@
 //
 //	go run ./scripts/migratev1-to-v2.go -k v1-key.txt
 //
+// Set PRIVAGE_BIN_V1 and PRIVAGE_BIN_V2 to use existing privage
+// binaries instead of downloading the pinned releases.
+//
 // The v1 key must be a plain age key file. Keys wrapped with a PIV
 // device are not supported; rotate them to a plain key before migrating.
 // The real privage configuration is never changed: the script only
@@ -34,6 +37,8 @@ import (
 
 const (
 	v1Tag               = "v0.36.0"
+	v1TmpBinPath        = "/tmp/privage-migration_bin_v1"
+	v2TmpBinPath        = "/tmp/privage-migration_bin_v2"
 	pqKeyFile           = "pqkey.txt"
 	githubAPI           = "https://api.github.com"
 	githubRepo          = "revelaction/privage"
@@ -52,7 +57,7 @@ type listEntry struct {
 func main() {
 	var runErr error
 
-	// Deferred first, so this runs last, after the temp dir cleanup below.
+	// Deferred first, so this runs last.
 	defer func() {
 		if runErr != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "migrate: %v\n", runErr)
@@ -79,54 +84,75 @@ func main() {
 		return
 	}
 
-	tmpDir, binDir, mkErr := createTmpDirs()
-	if mkErr != nil {
-		runErr = mkErr
-		return
-	}
-	defer func() {
-		removeErr := os.RemoveAll(tmpDir)
-		runErr = errors.Join(runErr, removeErr)
-	}()
+	v1Binary := os.Getenv("PRIVAGE_BIN_V1")
+	v2Binary := os.Getenv("PRIVAGE_BIN_V2")
 
-	v1Binary := filepath.Join(binDir, "privage-"+v1Tag)
-
-	_, _ = fmt.Fprintf(os.Stderr, "downloading v1 binary %s...\n", v1Tag)
-	v1ReleasePath, fetchErr := fetchRelease(v1Tag, tmpDir)
-	if fetchErr != nil {
-		runErr = fmt.Errorf("fetch v1 binary %s: %w", v1Tag, fetchErr)
-		return
+	if v1Binary != "" {
+		_, statErr := os.Stat(v1Binary)
+		if statErr != nil {
+			runErr = fmt.Errorf("PRIVAGE_BIN_V1 %q: %w", v1Binary, statErr)
+			return
+		}
 	}
 
-	extractErr := extractBinary(v1ReleasePath, v1Tag, binDir)
-	if extractErr != nil {
-		runErr = fmt.Errorf("extract v1 binary %s: %w", v1Tag, extractErr)
-		return
-	}
-	_, _ = fmt.Fprintf(os.Stderr, "extracted v1 binary %s\n", v1Tag)
-
-	v2Tag, tagErr := latestTag()
-	if tagErr != nil {
-		runErr = fmt.Errorf("fetch latest tag: %w", tagErr)
-		return
-	}
-	_, _ = fmt.Fprintf(os.Stderr, "latest release is %s\n", v2Tag)
-
-	v2Binary := filepath.Join(binDir, "privage-"+v2Tag)
-
-	_, _ = fmt.Fprintf(os.Stderr, "downloading v2 binary %s...\n", v2Tag)
-	v2ReleasePath, fetchErr := fetchRelease(v2Tag, tmpDir)
-	if fetchErr != nil {
-		runErr = fmt.Errorf("fetch v2 binary %s: %w", v2Tag, fetchErr)
-		return
+	if v2Binary != "" {
+		_, statErr := os.Stat(v2Binary)
+		if statErr != nil {
+			runErr = fmt.Errorf("PRIVAGE_BIN_V2 %q: %w", v2Binary, statErr)
+			return
+		}
 	}
 
-	extractErr = extractBinary(v2ReleasePath, v2Tag, binDir)
-	if extractErr != nil {
-		runErr = fmt.Errorf("extract v2 binary %s: %w", v2Tag, extractErr)
-		return
+	if v1Binary == "" {
+		v1Binary = v1TmpBinPath
+
+		_, _ = fmt.Fprintf(os.Stderr, "downloading v1 binary %s...\n", v1Tag)
+
+		v1ReleasePath, fetchErr := fetchRelease(v1Tag, os.TempDir())
+		if fetchErr != nil {
+			runErr = fmt.Errorf("fetch v1 binary %s: %w", v1Tag, fetchErr)
+			return
+		}
+
+		extractErr := extractBinary(v1ReleasePath, v1Binary)
+		if extractErr != nil {
+			runErr = fmt.Errorf("extract v1 binary %s: %w", v1Tag, extractErr)
+			return
+		}
+
+		_, _ = fmt.Fprintf(os.Stderr, "extracted v1 binary %s\n", v1Binary)
 	}
-	_, _ = fmt.Fprintf(os.Stderr, "extracted v2 binary %s\n", v2Tag)
+
+	v2Tag := ""
+
+	if v2Binary == "" {
+		v2Binary = v2TmpBinPath
+
+		tag, tagErr := latestTag()
+		if tagErr != nil {
+			runErr = fmt.Errorf("fetch latest tag: %w", tagErr)
+			return
+		}
+
+		v2Tag = tag
+
+		_, _ = fmt.Fprintf(os.Stderr, "latest release is %s\n", v2Tag)
+		_, _ = fmt.Fprintf(os.Stderr, "downloading v2 binary %s...\n", v2Tag)
+
+		v2ReleasePath, fetchErr := fetchRelease(v2Tag, os.TempDir())
+		if fetchErr != nil {
+			runErr = fmt.Errorf("fetch v2 binary %s: %w", v2Tag, fetchErr)
+			return
+		}
+
+		extractErr := extractBinary(v2ReleasePath, v2Binary)
+		if extractErr != nil {
+			runErr = fmt.Errorf("extract v2 binary %s: %w", v2Tag, extractErr)
+			return
+		}
+
+		_, _ = fmt.Fprintf(os.Stderr, "extracted v2 binary %s\n", v2Binary)
+	}
 
 	v1Entries, listErr := listEntries(v1Binary, *v1Key)
 	if listErr != nil {
@@ -276,25 +302,6 @@ func PqKeyExists(path string) (exists bool, err error) {
 	return isHybrid, nil
 }
 
-// createTmpDirs creates the temp directory for the run, with a bin
-// subdirectory. The caller removes tmpDir when the run is over.
-func createTmpDirs() (tmpDir string, binDir string, err error) {
-	tmpDir, mkErr := os.MkdirTemp("", "privage-migrate-")
-	if mkErr != nil {
-		return "", "", mkErr
-	}
-
-	binDir = filepath.Join(tmpDir, "bin")
-
-	mkErr = os.MkdirAll(binDir, 0o755)
-	if mkErr != nil {
-		removeErr := os.RemoveAll(tmpDir)
-		return "", "", errors.Join(mkErr, removeErr)
-	}
-
-	return tmpDir, binDir, nil
-}
-
 // latestTag returns the latest release tag from GitHub, and nothing else.
 func latestTag() (tag string, err error) {
 	url := fmt.Sprintf("%s/repos/%s/releases/latest", githubAPI, githubRepo)
@@ -380,9 +387,9 @@ func fetchRelease(tag string, tmpDir string) (releasePath string, err error) {
 	return releasePath, nil
 }
 
-// extractBinary extracts the privage binary for tag from the release
-// file at releasePath into binDir as privage-<tag>.
-func extractBinary(releasePath string, tag string, binDir string) (err error) {
+// extractBinary extracts the privage binary from the release file
+// at releasePath into the file at binaryPath.
+func extractBinary(releasePath string, binaryPath string) (err error) {
 	file, openErr := os.Open(releasePath)
 	if openErr != nil {
 		return openErr
@@ -418,8 +425,6 @@ func extractBinary(releasePath string, tag string, binDir string) (err error) {
 		if filepath.Base(header.Name) != "privage" {
 			continue
 		}
-
-		binaryPath := filepath.Join(binDir, "privage-"+tag)
 
 		out, createErr := os.OpenFile(binaryPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 		if createErr != nil {
